@@ -14,7 +14,7 @@ Supabase 官方口径：dashboard 点出来的表会自动开 RLS，SQL 建的�
 
 1) 跑 python3 supabase_rls_audit.py .（默认扫所有 .sql 与 src 下的 client 代码）
 2) 看输出：每张表是 RLS 没开、开了没 policy、还是 policy 写了 using(true)
-3) 加 --fix 生成 rls_patch.sql：逐表 enable，再补最小 policy（user_id = auth.uid()）
+3) 加 --fix 生成 rls_patch.sql：逐表 enable row level security，并在注释里给出最小 policy 示例（要不要用、条件怎么写，你确认后再执行）
 4) 加 --runtime-sql 打印线上查询，粘到 Supabase SQL Editor 对一遍真实值
 5) 拿第二个测试账号和未登录状态各点一遍，看不到别人的行才算过
 
@@ -32,11 +32,23 @@ Supabase 官方口径：dashboard 点出来的表会自动开 RLS，SQL 建的�
 
 在做 supabase, postgres, row-level-security 相关的事、被同一个坑坑过一次以上的人。
 
+## 常见问题（线上核对怎么读）
+
+- **dashboard 显示 RLS 已开，脚本还说没开？** dashboard 看的是当前库，脚本看的是 migrations。线上手点开过、migration 里没写，换个环境重建就没了；以 migration 为准。
+- **`--runtime-sql` 打印的是什么？** 两段只读查询：`pg_tables.rowsecurity` 列每张公开表开没开 RLS，`pg_policies` 列每条 policy 的 `qual`/`with_check`（看到 `true` 就是没拦）。
+- **`rowsecurity = false` 意味着什么？** 这张表对 `anon`/`authenticated` 全开，浏览器里的 publishable key 直接就能读写。
+- **有 policy 但 `qual = true` 算过吗？** 不算。`using(true)` 等于公开读，只有带 `auth.uid()` 之类条件的才算真隔离。
+- **表本来就要公开读怎么办？** 显式写 policy 并在 SQL 里注释原因，别图省事 `using(true)`，也别把 `user_id`、邮箱这类列一起放出去。
+- **`--fix` 会不会盖掉我已有的 policy？** 不会。它只对「没开 RLS」或「开了但没可用 policy」的表输出 `enable row level security`，对 `using(true)` 的表只打一条 WARNING 注释，不删不改任何已有 policy。
+
 ## English
 
-`supabase-rls-audit` is a single-file, dependency-free checker for supabase, postgres, row-level-security.
-Drop it into your repo and run it before you commit: it prints the problem with file names and
-line numbers, and exits non-zero, so a pre-commit hook or CI step can gate on it.
+`supabase-rls-audit` is a single-file, dependency-free checker for Supabase tables shipped without row level security.
+It reads your `migrations/*.sql` (and client code that uses the anon key), prints each table as
+"RLS off / RLS on but no policy / policy is `using(true)`", and exits non-zero so CI or a pre-commit
+hook can gate on it. `--fix` writes `rls_patch.sql` with `enable row level security` plus a commented
+example policy (`user_id = auth.uid()`) for you to review; `--runtime-sql` prints `pg_tables` / `pg_policies`
+queries to confirm the live database.
 
 ## 许可
 

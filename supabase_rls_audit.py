@@ -29,7 +29,8 @@ RLS_ON = re.compile(
     r"alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:public\.)?([\"`\[]?[\w.\- ]+?[\"`\]]?)"
     r"\s+enable\s+row\s+level\s+security", re.I)
 POLICY = re.compile(
-    r"create\s+policy\s+[^;]+?\s+on\s+(?:public\.)?([\"`\[]?[\w.\- ]+?[\"`\]]?)\s", re.I | re.S)
+    r"create\s+policy\s+(?:if\s+not\s+exists\s+)?[\s\S]*?\s+on\s+(?:public\.)?([\"`\[]?[\w.\- ]+?[\"`\]]?)\s[^;]*;",
+    re.I)
 PERMISSIVE = re.compile(r"(using|with\s+check)\s*\(\s*true\s*\)", re.I)
 SECRET_KEY = re.compile(r"(service_role|sb_secret_|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY)", re.I)
 CLIENT_HINT = re.compile(r"(createClient|supabase\.from|useSupabaseClient|@supabase/supabase-js)")
